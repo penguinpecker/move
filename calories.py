@@ -1,4 +1,8 @@
-"""Deterministic exercise catalog & calorie burn engine (MET + mechanical work)."""
+"""Clinical Biomarker & Wrist IMU Calorie Engine (Keytel Heart-Rate + Mechanical Load).
+
+Zero camera dependency — powered purely by wearable PPG Heart Rate, HRV,
+and 3-axis Accelerometer + Gyroscope kinematics.
+"""
 
 from __future__ import annotations
 
@@ -7,247 +11,176 @@ from typing import Dict, Optional
 
 
 @dataclass(frozen=True)
-class ExerciseProfile:
+class WorkoutSensorProfile:
     key: str
     name: str
     muscle_group: str
     met: float
-    kcal_per_rep_base: float  # at 70 kg bodyweight, bodyweight/light load
-    auto_pose_supported: bool
-    primary_joints: str
-    cue_down: str
-    cue_up: str
+    kcal_per_rep_base: float
+    dominant_sensor_signature: str
+    target_hr_zone: str
 
 
-EXERCISES: Dict[str, ExerciseProfile] = {
-    "squats": ExerciseProfile(
+WORKOUTS: Dict[str, WorkoutSensorProfile] = {
+    "bicep_curls": WorkoutSensorProfile(
+        key="bicep_curls",
+        name="Bicep Curls",
+        muscle_group="Biceps & Forearms",
+        met=4.2,
+        kcal_per_rep_base=0.19,
+        dominant_sensor_signature="High forearm pitch gyro (3.2+ rad/s) + vertical Y arc",
+        target_hr_zone="Zone 2-3",
+    ),
+    "overhead_press": WorkoutSensorProfile(
+        key="overhead_press",
+        name="Overhead Press",
+        muscle_group="Shoulders & Triceps",
+        met=5.2,
+        kcal_per_rep_base=0.28,
+        dominant_sensor_signature="High vertical linear Y-accel drive + low wrist pitch",
+        target_hr_zone="Zone 3",
+    ),
+    "bench_pushup": WorkoutSensorProfile(
+        key="bench_pushup",
+        name="Bench / Push-ups",
+        muscle_group="Chest & Triceps",
+        met=6.8,
+        kcal_per_rep_base=0.35,
+        dominant_sensor_signature="Horizontal chest-normal X/Z thrust + braced wrist",
+        target_hr_zone="Zone 3-4",
+    ),
+    "squats": WorkoutSensorProfile(
         key="squats",
         name="Squats",
         muscle_group="Quads & Glutes",
-        met=5.5,
-        kcal_per_rep_base=0.36,
-        auto_pose_supported=True,
-        primary_joints="Hip & Knee",
-        cue_down="Sit back, thighs parallel",
-        cue_up="Drive through heels",
-    ),
-    "pushups": ExerciseProfile(
-        key="pushups",
-        name="Push-ups",
-        muscle_group="Chest & Triceps",
-        met=8.0,
-        kcal_per_rep_base=0.34,
-        auto_pose_supported=True,
-        primary_joints="Elbow & Shoulder",
-        cue_down="Chest close to floor, core braced",
-        cue_up="Press smoothly to lockout",
-    ),
-    "bicep_curls": ExerciseProfile(
-        key="bicep_curls",
-        name="Bicep Curls",
-        muscle_group="Biceps",
-        met=4.0,
-        kcal_per_rep_base=0.18,
-        auto_pose_supported=True,
-        primary_joints="Elbow",
-        cue_down="Control eccentric, elbows pinned",
-        cue_up="Squeeze biceps at peak",
-    ),
-    "shoulder_press": ExerciseProfile(
-        key="shoulder_press",
-        name="Overhead Press",
-        muscle_group="Shoulders & Triceps",
-        met=5.0,
-        kcal_per_rep_base=0.26,
-        auto_pose_supported=True,
-        primary_joints="Shoulder & Elbow",
-        cue_down="Lower under control to ear level",
-        cue_up="Press vertically, ribs stacked",
-    ),
-    "jumping_jacks": ExerciseProfile(
-        key="jumping_jacks",
-        name="Jumping Jacks",
-        muscle_group="Full Body Cardio",
-        met=8.2,
-        kcal_per_rep_base=0.22,
-        auto_pose_supported=True,
-        primary_joints="Shoulders & Ankles",
-        cue_down="Land softly on balls of feet",
-        cue_up="Full overhead arm sweep",
-    ),
-    "lunges": ExerciseProfile(
-        key="lunges",
-        name="Lunges",
-        muscle_group="Quads, Glutes & Hamstrings",
-        met=6.0,
-        kcal_per_rep_base=0.38,
-        auto_pose_supported=True,
-        primary_joints="Front & Rear Knee",
-        cue_down="Drop back knee straight down",
-        cue_up="Push up through front mid-foot",
-    ),
-    "deadlifts": ExerciseProfile(
-        key="deadlifts",
-        name="Deadlifts",
-        muscle_group="Posterior Chain",
-        met=6.5,
-        kcal_per_rep_base=0.48,
-        auto_pose_supported=False,
-        primary_joints="Hip Hinge",
-        cue_down="Hinge hips, bar close to shins",
-        cue_up="Lock hips with neutral spine",
-    ),
-    "bench_press": ExerciseProfile(
-        key="bench_press",
-        name="Bench Press",
-        muscle_group="Chest & Triceps",
         met=6.0,
         kcal_per_rep_base=0.40,
-        auto_pose_supported=False,
-        primary_joints="Shoulder & Elbow",
-        cue_down="Scapulae retracted, touch mid-chest",
-        cue_up="Drive bar cleanly to lockout",
+        dominant_sensor_signature="Low-frequency symmetric whole-body vertical G-wave (0.4-0.6 Hz)",
+        target_hr_zone="Zone 3-4",
     ),
-    "pullups": ExerciseProfile(
-        key="pullups",
-        name="Pull-ups",
-        muscle_group="Lats & Biceps",
-        met=8.0,
-        kcal_per_rep_base=0.55,
-        auto_pose_supported=False,
-        primary_joints="Shoulder & Elbow",
-        cue_down="Full dead-hang stretch",
-        cue_up="Pull chest toward bar",
+    "lateral_raises": WorkoutSensorProfile(
+        key="lateral_raises",
+        name="Lateral Raises",
+        muscle_group="Lateral Delts",
+        met=4.4,
+        kcal_per_rep_base=0.20,
+        dominant_sensor_signature="High abduction roll gyro + lateral X-axis sweep",
+        target_hr_zone="Zone 2-3",
     ),
-    "burpees": ExerciseProfile(
-        key="burpees",
-        name="Burpees",
-        muscle_group="Full Body HIIT",
+    "hiit_cardio": WorkoutSensorProfile(
+        key="hiit_cardio",
+        name="HIIT / Sprint",
+        muscle_group="Cardiovascular & Full Body",
         met=10.5,
-        kcal_per_rep_base=0.65,
-        auto_pose_supported=False,
-        primary_joints="Full Body",
-        cue_down="Tight plank transition",
-        cue_up="Explosive vertical jump",
-    ),
-    "kettlebell_swings": ExerciseProfile(
-        key="kettlebell_swings",
-        name="Kettlebell Swings",
-        muscle_group="Glutes, Hamstrings & Core",
-        met=9.8,
-        kcal_per_rep_base=0.45,
-        auto_pose_supported=False,
-        primary_joints="Hip Hinge",
-        cue_down="Hike bell high between hips",
-        cue_up="Snap glutes to float bell",
-    ),
-    "plank": ExerciseProfile(
-        key="plank",
-        name="Plank",
-        muscle_group="Core",
-        met=4.2,
-        kcal_per_rep_base=0.0,
-        auto_pose_supported=False,
-        primary_joints="Core Isometric",
-        cue_down="Keep glutes and ribs braced",
-        cue_up="Neutral neck, steady breathing",
+        kcal_per_rep_base=0.32,
+        dominant_sensor_signature="High-cadence (>1.8 Hz) impact spikes (>18 m/s2)",
+        target_hr_zone="Zone 4-5",
     ),
 }
 
 
-def normalize_exercise_key(raw: str) -> str:
+def normalize_workout_key(raw: str) -> str:
     cleaned = (raw or "").strip().lower().replace("-", "_").replace(" ", "_")
     aliases = {
-        "squat": "squats",
-        "bodyweight_squat": "squats",
-        "goblet_squat": "squats",
-        "barbell_squat": "squats",
-        "push_up": "pushups",
-        "push_ups": "pushups",
-        "pushup": "pushups",
         "curl": "bicep_curls",
         "curls": "bicep_curls",
         "bicep_curl": "bicep_curls",
-        "dumbbell_curl": "bicep_curls",
-        "dumbbell_bicep_curl": "bicep_curls",
-        "overhead_press": "shoulder_press",
-        "military_press": "shoulder_press",
-        "dumbbell_shoulder_press": "shoulder_press",
-        "jumping_jack": "jumping_jacks",
-        "star_jumps": "jumping_jacks",
-        "lunge": "lunges",
-        "reverse_lunge": "lunges",
-        "walking_lunge": "lunges",
-        "deadlift": "deadlifts",
-        "romanian_deadlift": "deadlifts",
-        "pull_up": "pullups",
-        "pull_ups": "pullups",
-        "chin_up": "pullups",
-        "burpee": "burpees",
-        "kettlebell_swing": "kettlebell_swings",
+        "shoulder_press": "overhead_press",
+        "press": "overhead_press",
+        "pushups": "bench_pushup",
+        "push_ups": "bench_pushup",
+        "bench_press": "bench_pushup",
+        "bench": "bench_pushup",
+        "squat": "squats",
+        "lateral_raise": "lateral_raises",
+        "hiit": "hiit_cardio",
+        "running": "hiit_cardio",
+        "cardio": "hiit_cardio",
     }
     return aliases.get(cleaned, cleaned)
 
 
-def get_exercise_profile(exercise: str, custom_met: Optional[float] = None) -> ExerciseProfile:
-    key = normalize_exercise_key(exercise)
-    if key in EXERCISES:
-        return EXERCISES[key]
-    display = exercise.strip().title() if exercise and exercise.strip() else "General Strength"
-    return ExerciseProfile(
-        key=key or "general_strength",
-        name=display,
+def get_workout_profile(workout: str) -> WorkoutSensorProfile:
+    key = normalize_workout_key(workout)
+    if key in WORKOUTS:
+        return WORKOUTS[key]
+    return WorkoutSensorProfile(
+        key=key or "strength",
+        name=(workout or "Strength").strip().title(),
         muscle_group="Full Body",
-        met=float(custom_met) if custom_met and custom_met > 1.0 else 5.0,
+        met=5.5,
         kcal_per_rep_base=0.28,
-        auto_pose_supported=False,
-        primary_joints="Multi-Joint",
-        cue_down="Maintain controlled eccentric tempo",
-        cue_up="Drive cleanly with braced core",
+        dominant_sensor_signature="Multi-axis wrist IMU cadence",
+        target_hr_zone="Zone 3",
     )
 
 
-def calculate_calories(
-    exercise: str,
+def compute_hr_zone(hr_bpm: float, age: int = 26) -> dict:
+    max_hr = max(140.0, 208.0 - 0.7 * float(age))  # Tanaka clinical max HR
+    pct = (float(hr_bpm) / max_hr) * 100.0
+    if pct < 60:
+        zone, label = 1, "Zone 1 · Recovery"
+    elif pct < 70:
+        zone, label = 2, "Zone 2 · Fat Burn"
+    elif pct < 80:
+        zone, label = 3, "Zone 3 · Aerobic"
+    elif pct < 90:
+        zone, label = 4, "Zone 4 · Threshold"
+    else:
+        zone, label = 5, "Zone 5 · Redline"
+    return {"zone": zone, "label": label, "max_hr_pct": round(pct, 1), "max_hr": round(max_hr)}
+
+
+def calculate_biomarker_calories(
+    workout: str,
     reps: int,
     duration_sec: float,
+    avg_hr_bpm: float = 132.0,
     body_weight_kg: float = 72.0,
+    age: int = 26,
+    sex: str = "male",
     load_kg: float = 0.0,
-    custom_met: Optional[float] = None,
 ) -> dict:
     """
-    Deterministic calorie burn combining:
-    1. Compendium MET formula: kcal_met = MET * 3.5 * weight_kg / 200 * (duration_sec / 60)
-    2. Mechanical rep + external load work bonus (prevents undercounting short heavy sets).
-    We blend 60% MET active-duration burn + 40% rep-work burn (or 100% MET for isometrics).
+    Clinical Heart-Rate Energy Expenditure (Keytel et al., 2005, J Sports Sci):
+      Male:   kcal/min = (-55.0969 + 0.6309*HR + 0.1988*W + 0.2017*Age) / 4.184
+      Female: kcal/min = (-20.4022 + 0.4472*HR - 0.1263*W + 0.074*Age) / 4.184
+    Blended with anaerobic mechanical work for short heavy resistance sets
+    (where HR lags true ATP-PCr expenditure).
     """
-    profile = get_exercise_profile(exercise, custom_met=custom_met)
+    profile = get_workout_profile(workout)
     weight = max(35.0, min(200.0, float(body_weight_kg)))
-    load = max(0.0, min(400.0, float(load_kg)))
+    hr = max(55.0, min(215.0, float(avg_hr_bpm)))
+    age_val = max(14, min(85, int(age)))
     secs = max(0.0, float(duration_sec))
+    load = max(0.0, min(400.0, float(load_kg)))
     rep_count = max(0, int(reps))
 
-    # Load boosts effective intensity MET slightly (e.g. +1.5 MET at 100% bodyweight load)
-    load_ratio = load / weight
-    effective_met = profile.met * (1.0 + min(0.65, load_ratio * 0.45))
-
-    kcal_met = effective_met * 3.5 * weight / 200.0 * (secs / 60.0)
-
-    if profile.kcal_per_rep_base > 0 and rep_count > 0:
-        weight_scale = weight / 70.0
-        load_bonus = 1.0 + (load / 40.0) * 0.35
-        kcal_reps = rep_count * profile.kcal_per_rep_base * weight_scale * load_bonus
-        # If user did fast reps with short duration, don't undercount; blend smoothly
-        kcal_total = max(kcal_met, 0.55 * kcal_met + 0.65 * kcal_reps)
+    if (sex or "male").lower().startswith("f"):
+        kcal_per_min = (-20.4022 + 0.4472 * hr - 0.1263 * weight + 0.074 * age_val) / 4.184
     else:
-        kcal_total = kcal_met
+        kcal_per_min = (-55.0969 + 0.6309 * hr + 0.1988 * weight + 0.2017 * age_val) / 4.184
+
+    kcal_per_min = max(1.5, kcal_per_min)
+    kcal_hr = kcal_per_min * (secs / 60.0)
+
+    # Anaerobic mechanical work adjustment for resistance reps + load
+    load_factor = 1.0 + (load / 35.0) * 0.42
+    kcal_mechanical = rep_count * profile.kcal_per_rep_base * (weight / 70.0) * load_factor
+
+    # Combine HR aerobic burn with mechanical resistance work cleanly
+    kcal_total = max(kcal_hr, 0.65 * kcal_hr + 0.55 * kcal_mechanical)
+    zone_info = compute_hr_zone(hr, age=age_val)
 
     return {
-        "exercise_key": profile.key,
-        "exercise_name": profile.name,
+        "workout_key": profile.key,
+        "workout_name": profile.name,
         "muscle_group": profile.muscle_group,
-        "effective_met": round(effective_met, 2),
         "calories_kcal": round(kcal_total, 2),
+        "kcal_per_min": round(kcal_per_min, 2),
+        "hr_zone": zone_info["zone"],
+        "hr_zone_label": zone_info["label"],
+        "max_hr_pct": zone_info["max_hr_pct"],
         "volume_kg": round(rep_count * load, 1),
     }
 
@@ -255,15 +188,12 @@ def calculate_calories(
 def list_catalog() -> list[dict]:
     return [
         {
-            "key": ex.key,
-            "name": ex.name,
-            "muscle_group": ex.muscle_group,
-            "met": ex.met,
-            "kcal_per_rep_base": ex.kcal_per_rep_base,
-            "auto_pose_supported": ex.auto_pose_supported,
-            "primary_joints": ex.primary_joints,
-            "cue_down": ex.cue_down,
-            "cue_up": ex.cue_up,
+            "key": w.key,
+            "name": w.name,
+            "muscle_group": w.muscle_group,
+            "met": w.met,
+            "sensor_signature": w.dominant_sensor_signature,
+            "target_hr_zone": w.target_hr_zone,
         }
-        for ex in EXERCISES.values()
+        for w in WORKOUTS.values()
     ]

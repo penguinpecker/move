@@ -1,54 +1,52 @@
 # Move
 
-**Auto-detect workouts, count sets & reps, and track live calorie burn — hands-free with Sarvam AI.**
+**Zero-camera smartwatch workout auto-detector, rep/set counter, and clinical biomarker calorie engine — built natively for Samsung Galaxy Watch (Wear OS) + Sarvam AI.**
 
 Built for the **Sarvam Year-End Hackathon · Track: Resolution 02 (Hit the Gym)**.
 
 ---
 
-## What Move Does
+## Why Wrist Sensors + Biomarkers (Zero Camera)
 
-- **Zero-Tap Auto-Workout Detection (30 FPS Browser Pose):** Runs MediaPipe Pose Landmarker locally with real-time skeleton & joint-angle telemetry, automatically classifying **Squats, Push-ups, Bicep Curls, Overhead Press, Jumping Jacks, and Lunges** without touching your screen — plus **`glm5.3-flash` Vision** to identify any barbell, dumbbell, cable, or machine exercise on demand.
-- **Automatic Rep & Set Segmentation:** Tracks live Range-of-Motion (ROM %), counts clean reps, and automatically logs completed sets to SQLite on an 8-second rest or whenever you switch exercises.
-- **Live Calorie Burn Engine & Goal Ring:** Deterministic MET + external-load (`kg`) + per-rep mechanical work calculator with a live calorie-target ring.
-- **Calibrated Fatigue & Form-Breakdown Radar (`Sarvam Prism`):** Real-time System-1 calibrated probabilities for form-breakdown risk, fatigue zone, readiness score, and next-set coaching call.
-- **Hands-Free Multilingual Voice Coach (`Saaras` + `Bulbul`):** Speak commands mid-workout (*"Add 20 kg dumbbell"*, *"How many calories burned?"*) and hear live cues in English, Hindi, Tamil, Telugu, Kannada, Marathi, or Bengali.
+Nobody props up a phone camera in a crowded gym. **Move** runs natively on Wear OS (Samsung Galaxy Watch) using your wrist's real **50 Hz 3-axis Accelerometer + Gyroscope + PPG Heart Rate / HRV** sensors:
+
+- **On-Watch 50 Hz DSP Auto-Classifier (`SensorEngine.java`):** Automatically detects **Bicep Curls, Overhead Press, Bench / Push-ups, Squats, Lateral Raises, and HIIT / Sprint** purely from wrist linear acceleration + angular velocity signatures — zero manual workout selection.
+- **Velocity-Based Training (VBT) + Auto-Set Tracking:** Counts every rep with subtle wrist haptics, measures **concentric velocity loss %** & gyro stability across each set, and auto-logs completed sets on rest or exercise switch.
+- **Clinical Keytel Biomarker Calorie Engine (`calories.py`):** Computes real-time calorie burn using your live **Heart Rate (BPM)**, **HR Zone (Z1–Z5)**, body weight, age, and external load (`kg`) via the peer-reviewed Keytel Heart-Rate Energy Expenditure equation.
+- **Pure-OLED Circular Watch UI (`WatchDialView.java`):** 60 FPS hardware-rendered bezel arcs (Calorie Goal + HR Zone), giant tabular rep counter, live 50 Hz IMU oscilloscope, and Sarvam Prism fatigue readout — zero WebView, zero clutter.
 
 ---
 
-## Sarvam AI Stack (5 Live Products)
+## Sarvam AI Stack (4 Live Wrist-Native Products)
 
 | Sarvam Product | Model / Endpoint | Role in Move |
 | :--- | :--- | :--- |
-| **Token Factory Vision** | `glm5.3-flash` (`/v2/chat/completions`) | Snap-frame exercise & equipment detection + form score & biomechanical cue |
-| **Sarvam Prism** | `sarvam-prism` (`/v2/systemone`) | Calibrated probabilities for form-breakdown risk (`noul`), fatigue zone (`choice`), readiness (`score`), and next-set call |
-| **Bulbul TTS** | `bulbul:v3` (`text_to_speech.convert`) | Live multilingual voice spotter announcing detected workouts, set summaries, and audio recaps |
-| **Saaras STT** | `saaras:v4` (`speech_to_text.transcribe`) | Code-mixed hands-free gym voice commands with fitness `keyterms` |
-| **Sarvam 105B** | `sarvam-105b` (`/v2/chat/completions`) | Voice command intent routing + post-workout progressive overload brief & Indian high-protein recovery meal |
+| **Sarvam Prism** | `sarvam-prism` (`/v2/systemone`) | Calibrated probabilities on HR, HRV, and VBT velocity loss → Fatigue Risk %, Biomarker Zone, Readiness Score, and Next-Set Call |
+| **Bulbul TTS** | `bulbul:v3` (`text_to_speech.convert`) | Multilingual earbud coaching cues in English, Hindi, Tamil, Telugu, Kannada, Marathi, and Bengali |
+| **Saaras STT** | `saaras:v4` (`speech_to_text.transcribe`) | Tap-to-speak wrist gym commands (*"20 kg dumbbells"*, *"How many calories burned?"*) |
+| **Sarvam 105B** | `sarvam-105b` (`/v2/chat/completions`) | Voice intent routing + post-workout CNS recovery hours, progressive overload plan, and Indian high-protein meal |
 
 ---
 
-## Quickstart
+## Run & Build
 
+### 1. Start the Sarvam Biomarker Backend
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-
-cp .env.example .env
-# Paste your SARVAM_API_KEY into .env
-
-python -m uvicorn app:app --host 127.0.0.1 --port 8000
+cp .env.example .env   # add SARVAM_API_KEY
+python -m uvicorn app:app --host 0.0.0.0 --port 8000
 ```
 
-Open `http://127.0.0.1:8000` in your browser.
+### 2. Build & Install Native Wear OS / Android APK
+```bash
+./android/build_apk.sh
+adb install -r android/dist/move-debug.apk
+adb shell am start -n com.move.app/.MainActivity
+```
 
-- **No camera handy?** Click **Auto-Detect Demo** to watch live 33-point synthetic kinematics automatically switch across Squats → Bicep Curls → Overhead Press → Push-ups, auto-log sets & calories, and fire all 5 live Sarvam AI integrations.
-
----
-
-## End-to-End Tests
-
+### 3. Run Live Integration Tests
 ```bash
 python test_e2e.py
 ```

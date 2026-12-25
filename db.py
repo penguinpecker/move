@@ -1,4 +1,4 @@
-"""Thread-safe SQLite store for Move workout sessions, sets, and AI telemetry."""
+"""Thread-safe SQLite store for Move watch sessions, sets, and wrist biomarker telemetry."""
 
 from __future__ import annotations
 
@@ -34,12 +34,16 @@ class WorkoutDB:
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     started_at TEXT NOT NULL,
                     ended_at TEXT,
+                    device_model TEXT NOT NULL DEFAULT 'Wear OS Watch',
                     body_weight_kg REAL NOT NULL DEFAULT 72.0,
+                    age INTEGER NOT NULL DEFAULT 26,
                     language_code TEXT NOT NULL DEFAULT 'en-IN',
                     total_reps INTEGER NOT NULL DEFAULT 0,
                     total_sets INTEGER NOT NULL DEFAULT 0,
                     total_calories REAL NOT NULL DEFAULT 0.0,
                     total_volume_kg REAL NOT NULL DEFAULT 0.0,
+                    peak_hr_bpm REAL NOT NULL DEFAULT 0.0,
+                    avg_hrv_ms REAL NOT NULL DEFAULT 58.0,
                     ai_summary_json TEXT
                 );
 
@@ -47,17 +51,20 @@ class WorkoutDB:
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     session_id INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
                     set_number INTEGER NOT NULL,
-                    exercise_key TEXT NOT NULL,
-                    exercise_name TEXT NOT NULL,
+                    workout_key TEXT NOT NULL,
+                    workout_name TEXT NOT NULL,
                     muscle_group TEXT NOT NULL,
-                    detection_source TEXT NOT NULL DEFAULT 'pose_auto',
+                    sensor_source TEXT NOT NULL DEFAULT 'watch_imu',
                     reps INTEGER NOT NULL,
                     load_kg REAL NOT NULL DEFAULT 0.0,
                     duration_sec REAL NOT NULL DEFAULT 0.0,
                     calories_kcal REAL NOT NULL DEFAULT 0.0,
-                    effective_met REAL NOT NULL DEFAULT 5.0,
-                    avg_rom_pct REAL NOT NULL DEFAULT 100.0,
-                    avg_tempo_sec REAL NOT NULL DEFAULT 2.0,
+                    avg_hr_bpm REAL NOT NULL DEFAULT 128.0,
+                    peak_hr_bpm REAL NOT NULL DEFAULT 138.0,
+                    hr_zone INTEGER NOT NULL DEFAULT 3,
+                    hrv_rmssd_ms REAL NOT NULL DEFAULT 50.0,
+                    velocity_loss_pct REAL NOT NULL DEFAULT 0.0,
+                    gyro_stability_score REAL NOT NULL DEFAULT 92.0,
                     prism_fatigue_state TEXT,
                     prism_breakdown_risk REAL,
                     created_at TEXT NOT NULL
@@ -65,15 +72,21 @@ class WorkoutDB:
                 """
             )
 
-    def create_session(self, body_weight_kg: float = 72.0, language_code: str = "en-IN") -> Dict[str, Any]:
+    def create_session(
+        self,
+        body_weight_kg: float = 72.0,
+        age: int = 26,
+        language_code: str = "en-IN",
+        device_model: str = "Samsung Galaxy Watch (Wear OS)",
+    ) -> Dict[str, Any]:
         now = _utc_now()
         with self._lock, self._connect() as conn:
             cur = conn.execute(
                 """
-                INSERT INTO sessions (started_at, body_weight_kg, language_code)
-                VALUES (?, ?, ?)
+                INSERT INTO sessions (started_at, device_model, body_weight_kg, age, language_code)
+                VALUES (?, ?, ?, ?, ?)
                 """,
-                (now, float(body_weight_kg), language_code),
+                (now, device_model, float(body_weight_kg), int(age), language_code),
             )
             sid = cur.lastrowid
         return self.get_session(sid)
@@ -81,56 +94,63 @@ class WorkoutDB:
     def log_set(
         self,
         session_id: int,
-        exercise_key: str,
-        exercise_name: str,
+        workout_key: str,
+        workout_name: str,
         muscle_group: str,
         reps: int,
         load_kg: float,
         duration_sec: float,
         calories_kcal: float,
-        effective_met: float,
-        detection_source: str = "pose_auto",
-        avg_rom_pct: float = 100.0,
-        avg_tempo_sec: float = 2.0,
+        avg_hr_bpm: float,
+        peak_hr_bpm: float,
+        hr_zone: int,
+        hrv_rmssd_ms: float,
+        velocity_loss_pct: float,
+        gyro_stability_score: float,
+        sensor_source: str = "watch_imu",
         prism_fatigue_state: Optional[str] = None,
         prism_breakdown_risk: Optional[float] = None,
     ) -> Dict[str, Any]:
         now = _utc_now()
         with self._lock, self._connect() as conn:
-            row = conn.execute("SELECT id FROM sessions WHERE id = ?", (session_id,)).fetchone()
+            row = conn.execute("SELECT id, peak_hr_bpm FROM sessions WHERE id = ?", (session_id,)).fetchone()
             if not row:
                 raise KeyError(f"Session {session_id} not found")
 
             count_row = conn.execute(
-                "SELECT COUNT(*) AS c FROM workout_sets WHERE session_id = ? AND exercise_key = ?",
-                (session_id, exercise_key),
+                "SELECT COUNT(*) AS c FROM workout_sets WHERE session_id = ? AND workout_key = ?",
+                (session_id, workout_key),
             ).fetchone()
             set_number = int(count_row["c"]) + 1
 
             cur = conn.execute(
                 """
                 INSERT INTO workout_sets (
-                    session_id, set_number, exercise_key, exercise_name, muscle_group,
-                    detection_source, reps, load_kg, duration_sec, calories_kcal,
-                    effective_met, avg_rom_pct, avg_tempo_sec,
+                    session_id, set_number, workout_key, workout_name, muscle_group,
+                    sensor_source, reps, load_kg, duration_sec, calories_kcal,
+                    avg_hr_bpm, peak_hr_bpm, hr_zone, hrv_rmssd_ms,
+                    velocity_loss_pct, gyro_stability_score,
                     prism_fatigue_state, prism_breakdown_risk, created_at
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     session_id,
                     set_number,
-                    exercise_key,
-                    exercise_name,
+                    workout_key,
+                    workout_name,
                     muscle_group,
-                    detection_source,
+                    sensor_source,
                     int(reps),
                     float(load_kg),
                     float(duration_sec),
                     float(calories_kcal),
-                    float(effective_met),
-                    float(avg_rom_pct),
-                    float(avg_tempo_sec),
+                    float(avg_hr_bpm),
+                    float(peak_hr_bpm),
+                    int(hr_zone),
+                    float(hrv_rmssd_ms),
+                    float(velocity_loss_pct),
+                    float(gyro_stability_score),
                     prism_fatigue_state,
                     prism_breakdown_risk,
                     now,
@@ -138,18 +158,27 @@ class WorkoutDB:
             )
             set_id = cur.lastrowid
 
+            new_peak = max(float(row["peak_hr_bpm"] or 0.0), float(peak_hr_bpm))
             conn.execute(
                 """
                 UPDATE sessions
                 SET total_reps = total_reps + ?,
                     total_sets = total_sets + 1,
                     total_calories = ROUND(total_calories + ?, 2),
-                    total_volume_kg = ROUND(total_volume_kg + ?, 1)
+                    total_volume_kg = ROUND(total_volume_kg + ?, 1),
+                    peak_hr_bpm = ?,
+                    avg_hrv_ms = ROUND(?, 1)
                 WHERE id = ?
                 """,
-                (int(reps), float(calories_kcal), round(int(reps) * float(load_kg), 1), session_id),
+                (
+                    int(reps),
+                    float(calories_kcal),
+                    round(int(reps) * float(load_kg), 1),
+                    new_peak,
+                    float(hrv_rmssd_ms),
+                    session_id,
+                ),
             )
-
             created = conn.execute("SELECT * FROM workout_sets WHERE id = ?", (set_id,)).fetchone()
             return dict(created)
 
@@ -178,10 +207,7 @@ class WorkoutDB:
 
     def list_sessions(self, limit: int = 20) -> List[Dict[str, Any]]:
         with self._lock, self._connect() as conn:
-            rows = conn.execute(
-                "SELECT * FROM sessions ORDER BY id DESC LIMIT ?",
-                (int(limit),),
-            ).fetchall()
+            rows = conn.execute("SELECT * FROM sessions ORDER BY id DESC LIMIT ?", (int(limit),)).fetchall()
             out = []
             for r in rows:
                 d = dict(r)

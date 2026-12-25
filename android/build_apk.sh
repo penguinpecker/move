@@ -44,6 +44,9 @@ javac --release 11 \
   -classpath "$PLATFORM_JAR" \
   -d "$BUILD_DIR/classes" \
   "$BUILD_DIR/gen/com/move/app/R.java" \
+  "$ROOT_DIR/src/com/move/app/SensorEngine.java" \
+  "$ROOT_DIR/src/com/move/app/WatchDialView.java" \
+  "$ROOT_DIR/src/com/move/app/SarvamApiClient.java" \
   "$ROOT_DIR/src/com/move/app/MainActivity.java"
 
 # 4. Dex compiled bytecode
