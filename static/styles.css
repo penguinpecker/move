@@ -58,18 +58,23 @@ body {
   gap: 12px;
 }
 
-.brand-mark {
-  width: 34px;
-  height: 34px;
-  border-radius: 8px;
-  background: var(--lime);
-  color: #080a0d;
-  font-family: var(--font-mono);
-  font-weight: 800;
-  font-size: 14px;
-  display: grid;
-  place-items: center;
-  letter-spacing: -0.04em;
+.brand-logo {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 1px solid rgba(200, 255, 0, 0.25);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+}
+
+.hero-logo-3d {
+  width: 84px;
+  height: 84px;
+  border-radius: 20px;
+  object-fit: cover;
+  border: 1px solid rgba(200, 255, 0, 0.3);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.7), 0 0 24px rgba(200, 255, 0, 0.12);
+  margin-bottom: 4px;
 }
 
 .brand-title {
@@ -285,6 +290,11 @@ body {
   transform: scaleX(-1);
 }
 
+.stage-wrap.is-standby .hud-overlay-top,
+.stage-wrap.is-standby .hud-overlay-bottom {
+  display: none;
+}
+
 .stage-placeholder {
   position: absolute;
   inset: 0;
@@ -391,6 +401,25 @@ body {
 }
 
 @media (max-width: 640px) {
+  .app-shell {
+    padding: 10px 12px 28px;
+  }
+  .topbar {
+    padding: 10px 12px;
+    gap: 10px;
+  }
+  .brand-sub {
+    display: none;
+  }
+  .stage-wrap {
+    aspect-ratio: 4 / 4.2;
+  }
+  .kpi-value {
+    font-size: 24px;
+  }
+  .goal-readout {
+    font-size: 22px;
+  }
   .exercise-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

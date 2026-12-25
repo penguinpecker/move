@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Move — Auto-Detect Workouts, Sets, Reps &amp; Calories (Sarvam AI)</title>
+  <link rel="icon" type="image/png" href="/static/move-logo-3d.png" />
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
@@ -11,7 +12,7 @@
     <!-- Top Command Bar -->
     <header class="topbar">
       <div class="brand">
-        <div class="brand-mark">M</div>
+        <img src="/static/move-logo-3d.png" alt="Move" class="brand-logo" />
         <div>
           <div class="brand-title">Move</div>
           <div class="brand-sub">Auto-Detect · Sets · Reps · Calories · Powered by Sarvam AI</div>
@@ -63,11 +64,12 @@
           </div>
         </div>
 
-        <div class="stage-wrap">
+        <div id="stageWrap" class="stage-wrap is-standby">
           <video id="videoEl" playsinline muted></video>
           <canvas id="overlayCanvas"></canvas>
 
           <div id="stagePlaceholder" class="stage-placeholder">
+            <img src="/static/move-logo-3d.png" alt="Move 3D Logo" class="hero-logo-3d" />
             <h2>Zero-Tap Workout Auto-Detection</h2>
             <p id="stageStatus">
               Start your webcam, upload a gym video, or run the live biomechanics demo.

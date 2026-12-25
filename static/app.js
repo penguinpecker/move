@@ -454,6 +454,7 @@ async function startCamera() {
     await video.play();
 
     state.mode = "camera";
+    $("stageWrap").classList.remove("is-standby");
     $("stagePlaceholder").classList.add("hidden");
     $("modeBadge").textContent = "LIVE WEBCAM · 30 FPS";
     runVideoPoseLoop();
@@ -476,6 +477,7 @@ async function handleVideoUpload(file) {
   await video.play();
 
   state.mode = "video";
+  $("stageWrap").classList.remove("is-standby");
   $("stagePlaceholder").classList.add("hidden");
   $("modeBadge").textContent = `VIDEO · ${file.name.slice(0, 18)}`;
   runVideoPoseLoop();
@@ -516,6 +518,7 @@ async function startDemoMode() {
 
   state.mode = "demo";
   state.demoStartMs = performance.now();
+  $("stageWrap").classList.remove("is-standby");
   $("stagePlaceholder").classList.add("hidden");
   $("modeBadge").textContent = "LIVE BIOMECHANICS DEMO";
   pushFeed("system", "DEMO MODE", "Auto-cycling Squats → Bicep Curls → Overhead Press → Push-ups through the live pose classifier.");
