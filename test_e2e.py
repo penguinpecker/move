@@ -1,4 +1,4 @@
-"""End-to-end live integration test for Kinesis AI (FastAPI + SQLite + all 5 Sarvam APIs + JS Pose Engine)."""
+"""End-to-end live integration test for Move (FastAPI + SQLite + all 5 Sarvam APIs + JS Pose Engine)."""
 
 from __future__ import annotations
 

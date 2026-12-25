@@ -1,5 +1,5 @@
 /**
- * RepForge AI — Real-Time Biomechanical Auto-Workout Classifier, Rep Counter,
+ * Move — Real-Time Biomechanical Auto-Workout Classifier, Rep Counter,
  * Auto-Set Segmenter, Calorie Ticker, and Synthetic Demo Pose Generator.
  *
  * Operates on standard 33-point MediaPipe Pose Landmarks.

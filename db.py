@@ -1,4 +1,4 @@
-"""Thread-safe SQLite store for Kinesis AI workout sessions, sets, and AI telemetry."""
+"""Thread-safe SQLite store for Move workout sessions, sets, and AI telemetry."""
 
 from __future__ import annotations
 

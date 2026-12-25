@@ -246,7 +246,7 @@ class SarvamGymServices:
         detected_lang = getattr(stt_resp, "language_code", None) or "en-IN"
 
         intent_prompt = (
-            "You are a hands-free gym voice command router for Kinesis AI.\n"
+            "You are a hands-free gym voice command router for Move.\n"
             f"User said: {transcript!r}\n"
             f"Current workout telemetry: {json.dumps(current_context or {})}\n"
             "Return STRICT JSON ONLY with keys:\n"

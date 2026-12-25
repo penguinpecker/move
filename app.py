@@ -1,4 +1,4 @@
-"""Kinesis AI — FastAPI server powering real-time auto-workout detection + 5 Sarvam AI products."""
+"""Move — FastAPI server powering real-time auto-workout detection + 5 Sarvam AI products."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from sarvam_services import SarvamGymServices, load_dotenv
 
 BASE_DIR = Path(__file__).parent
 STATIC_DIR = BASE_DIR / "static"
-DB_PATH = BASE_DIR / "kinesis.db"
+DB_PATH = BASE_DIR / "move.db"
 
 load_dotenv(BASE_DIR / ".env")
 API_KEY = os.environ.get("SARVAM_API_KEY", "").strip()
@@ -29,8 +29,8 @@ db = WorkoutDB(DB_PATH)
 sarvam = SarvamGymServices(API_KEY)
 
 app = FastAPI(
-    title="Kinesis AI — Sarvam Year-End Hackathon",
-    description="Autonomous kinetic telemetry: auto-detecting workout, sets, reps & calorie engine powered by 5 Sarvam AI products.",
+    title="Move — Sarvam Year-End Hackathon",
+    description="Auto-detect workouts, sets, reps & calories in real time, powered by 5 Sarvam AI products.",
     version="1.0.0",
 )
 
@@ -111,7 +111,7 @@ def serve_index():
 def health():
     return {
         "status": "ok",
-        "app": "Kinesis AI",
+        "app": "Move",
         "sarvam_products": [
             "glm5.3-flash (Vision Exercise & Form)",
             "sarvam-prism (System-1 Fatigue & Form Risk)",
